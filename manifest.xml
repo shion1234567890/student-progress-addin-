@@ -16,7 +16,7 @@
        3. <WebApplicationInfo> : Azure AD のクライアントIDに変更
        ============================================================ -->
 
-  <Id>00000000-0000-0000-0000-000000000000</Id>
+  <Id>6c6bc630-7e6d-4000-ab43-31c4a3631b2f</Id>
   <Version>1.0.0</Version>
   <ProviderName>YOUR_UNIVERSITY_NAME</ProviderName>
   <DefaultLocale>ja-JP</DefaultLocale>
