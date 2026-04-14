@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>課題進捗管理</title>
+
+  <!-- Office.js（必須） -->
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+
+  <!-- 設定・モジュール -->
+  <script src="config.js"></script>
+
+  <style>
+    /* ============ リセット ============ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ============ カラー変数 ============ */
+    :root {
+      --bg:        #ffffff;
+      --bg2:       #f5f5f5;
+      --border:    #e0e0e0;
+      --text:      #1a1a1a;
+      --text2:     #666666;
+      --c-green:   #16a34a;
+      --c-amber:   #d97706;
+      --c-red:     #dc2626;
+      --c-blue:    #2563eb;
+      --c-info-bg: #eff6ff;
+      --c-warn-bg: #fffbeb;
+      --c-err-bg:  #fef2f2;
+      --radius:    8px;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Yu Gothic UI', sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ============ ヘッダー ============ */
+    .header {
+      background: var(--c-blue);
+      color: #fff;
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+    .header-title { font-size: 14px; font-weight: 600; }
+    .header-sub   { font-size: 11px; opacity: .8; margin-top: 2px; }
+
+    /* ============ ユーザー情報バー ============ */
+    #user-info {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .user-avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--c-blue);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 600; font-size: 14px; flex-shrink: 0;
+    }
+    .user-name { font-weight: 600; font-size: 13px; }
+    .user-id   { font-size: 11px; color: var(--text2); }
+    .logout-btn {
+      margin-left: auto;
+      font-size: 11px; color: var(--text2);
+      background: none; border: 1px solid var(--border);
+      border-radius: 4px; padding: 3px 8px; cursor: pointer;
+    }
+    .logout-btn:hover { background: var(--border); }
+
+    /* ============ ローディングオーバーレイ ============ */
+    #loading-overlay {
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,.9);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 100; gap: 12px;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 3px solid var(--border);
+      border-top-color: var(--c-blue);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-text { font-size: 13px; color: var(--text2); }
+
+    /* ============ ログインペイン ============ */
+    #login-pane {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      padding: 24px 20px;
+      gap: 16px;
+    }
+    .login-icon {
+      width: 48px; height: 48px;
+      background: var(--c-info-bg);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    .login-title { font-size: 15px; font-weight: 600; }
+    #login-message { font-size: 12px; color: var(--text2); text-align: center; line-height: 1.5; }
+    .input-group { width: 100%; }
+    .input-group label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+    .input-group input {
+      width: 100%; padding: 8px 10px;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      font-size: 13px; font-family: inherit;
+    }
+    .input-group input:focus { outline: none; border-color: var(--c-blue); }
+    #login-error { font-size: 11px; color: var(--c-red); min-height: 16px; }
+    .btn-primary {
+      width: 100%; padding: 9px;
+      background: var(--c-blue); color: #fff;
+      border: none; border-radius: var(--radius);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary:hover   { background: #1d4ed8; }
+    .btn-primary:disabled{ opacity: .6; cursor: not-allowed; }
+
+    /* ============ メインペイン ============ */
+    #main-pane {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    /* ============ セクションカード ============ */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 600;
+      color: var(--text2); text-transform: uppercase;
+      letter-spacing: .04em; margin-bottom: 10px;
+    }
+
+    /* ============ 進捗バー ============ */
+    .metric-row {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+    }
+    .metric-label { font-size: 12px; width: 48px; flex-shrink: 0; }
+    .bar-track {
+      flex: 1; height: 10px;
+      background: var(--border); border-radius: 5px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 5px;
+      background: var(--c-green);
+      transition: width .5s ease, background .3s;
+      width: 0%;
+    }
+    .metric-pct { font-size: 12px; font-weight: 600; min-width: 32px; text-align: right; }
+
+    /* ============ 作業時間 ============ */
+    #work-time { font-size: 11px; color: var(--text2); }
+
+    /* ============ 放置警告 ============ */
+    #idle-warning {
+      display: none;
+      background: var(--c-warn-bg);
+      border: 1px solid #fbbf24;
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #92400e;
+    }
+
+    /* ============ コメントボックス ============ */
+    .comment-box {
+      display: none;
+      background: var(--c-info-bg);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .comment-box .card-title { color: #1d4ed8; }
+    #comment-text { font-size: 13px; color: #1e3a8a; line-height: 1.5; }
+
+    /* ============ 課題ボックス ============ */
+    .task-box {
+      display: none;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .task-box .card-title { color: #15803d; }
+    #task-text { font-size: 12px; color: #14532d; line-height: 1.6; }
+
+    /* ============ エラーボックス ============ */
+    .error-box {
+      display: none;
+      background: var(--c-err-bg);
+      border: 1px solid #fca5a5;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    #error-text { font-size: 12px; color: #991b1b; }
+
+    /* ============ ボタン群 ============ */
+    .btn-row { display: flex; gap: 8px; }
+    .btn-secondary {
+      flex: 1; padding: 8px;
+      background: #fff; color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 12px; cursor: pointer;
+    }
+    .btn-secondary:hover { background: var(--bg2); }
+
+    /* ============ ステータス ============ */
+    #status-text { font-size: 11px; color: var(--text2); text-align: center; }
+  </style>
+</head>
+<body>
+
+  <!-- ローディング -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text">認証中...</div>
+  </div>
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <div class="header-title">課題進捗管理</div>
+    <div class="header-sub" id="assignment-name">読み込み中...</div>
+  </div>
+
+  <!-- ユーザー情報バー -->
+  <div id="user-info">
+    <!-- auth.js の UI.showUser() で動的に挿入 -->
+    <button class="logout-btn" onclick="handleLogout()">ログアウト</button>
+  </div>
+
+  <!-- ログインペイン（SSO失敗時のフォールバック） -->
+  <div id="login-pane">
+    <div class="login-icon">🎓</div>
+    <div class="login-title">学籍番号でログイン</div>
+    <div id="login-message">学籍番号を入力してください。</div>
+    <div class="input-group">
+      <label for="student-id-input">学籍番号</label>
+      <input type="text" id="student-id-input"
+             placeholder="例: S2024001"
+             maxlength="20"
+             autocomplete="off"
+             style="text-transform:uppercase">
+    </div>
+    <div id="login-error"></div>
+    <button class="btn-primary" id="login-submit">ログイン</button>
+  </div>
+
+  <!-- メインペイン -->
+  <div id="main-pane">
+
+    <!-- 進捗・達成度 -->
+    <div class="card">
+      <div class="card-title">進捗状況</div>
+      <div class="metric-row">
+        <span class="metric-label">進捗度</span>
+        <div class="bar-track"><div class="bar-fill" id="progress-bar-fill"></div></div>
+        <span class="metric-pct" id="progress-label">--%</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">達成度</span>
+        <div class="bar-track"><div class="bar-fill" id="achievement-bar-fill"></div></div>
+        <span class="metric-pct" id="achievement-label">--%</span>
+      </div>
+      <div id="work-time">作業時間を計算中...</div>
+    </div>
+
+    <!-- 放置警告 -->
+    <div id="idle-warning"></div>
+
+    <!-- 操作ボタン -->
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="handleSync()">今すぐ保存</button>
+      <button class="btn-secondary" onclick="handleGetFeedback()">フィードバック取得</button>
+    </div>
+
+    <!-- コメント -->
+    <div class="comment-box">
+      <div class="card-title">先生からのコメント</div>
+      <div id="comment-text"></div>
+    </div>
+
+    <!-- 課題 -->
+    <div class="task-box">
+      <div class="card-title">あなたへの追加課題</div>
+      <div id="task-text"></div>
+    </div>
+
+    <!-- エラー -->
+    <div class="error-box">
+      <div id="error-text"></div>
+    </div>
+
+    <!-- ステータス -->
+    <div id="status-text"></div>
+
+  </div><!-- /main-pane -->
+
+  <!-- モジュール読み込み -->
+  <script src="auth.js"></script>
+  <script src="tracker.js"></script>
+  <script src="ui.js"></script>
+  <script src="comment.js"></script>
+
+  <script>
+    // ============================================================
+    // メインエントリーポイント
+    // ============================================================
+    Office.onReady(async (info) => {
+      // 課題名をヘッダーに表示
+      document.getElementById('assignment-name').textContent = CONFIG.ASSIGNMENT.name;
+
+      UI.showLoading('Microsoftアカウントを確認中...');
+
+      try {
+        // 1. 認証（SSO → 手動入力）
+        const user = await Auth.getUser();
+        if (!user) return; // 手動入力待ちの場合はここで止まる
+
+        // 2. UIにユーザー表示
+        UI.showUser(user);
+
+        // 3. トラッカー開始
+        await Tracker.init(user.studentId);
+
+        // 4. 初回の進捗取得
+        await Tracker.calcProgress();
+        await Tracker.calcAchievement();
+
+        // 5. 作業時間の定期更新（30秒ごと）
+        setInterval(UI.updateWorkTime, 30 * 1000);
+
+        UI.hideLoading();
+        UI.updateStatus('記録を開始しました');
+
+      } catch (err) {
+        UI.hideLoading();
+        console.error('[Main] 初期化エラー:', err);
+        UI.showError('初期化に失敗しました。ページを再読み込みしてください。\n' + (err.message || ''));
+      }
+    });
+
+    // ============================================================
+    // 今すぐ保存ボタン
+    // ============================================================
+    async function handleSync() {
+      UI.updateStatus('保存中...');
+      await Tracker.syncToGAS();
+    }
+
+    // ============================================================
+    // フィードバック取得ボタン
+    // ============================================================
+    async function handleGetFeedback() {
+      UI.updateStatus('フィードバックを生成中...');
+      try {
+        const prog = await Tracker.calcProgress();
+        const ach  = await Tracker.calcAchievement();
+        const tool = Tracker.getState().toolType;
+
+        const [comment, task] = await Promise.all([
+          CommentEngine.generateCommentWithAI(prog, ach, tool),
+          CommentEngine.generateTask(ach, tool)
+        ]);
+
+        UI.showComment(comment);
+        UI.showTask(task);
+        UI.updateStatus('フィードバックを更新しました');
+      } catch (e) {
+        UI.updateStatus('フィードバック取得に失敗しました');
+      }
+    }
+
+    // ============================================================
+    // ログアウト
+    // ============================================================
+    function handleLogout() {
+      if (!confirm('ログアウトしますか？\n次回起動時に再認証が必要になります。')) return;
+      Tracker.stop();
+      Auth.logout();
+      location.reload();
+    }
+  </script>
+</body>
+</html>
