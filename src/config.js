@@ -6,7 +6,7 @@ const CONFIG = {
 
   // ① Google Apps Script のデプロイURL
   // GASをWebアプリとしてデプロイした後のURLを貼り付けてください
-  GAS_URL: 'https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec',
+  GAS_URL: 'https://script.google.com/macros/s/AKfycby5hCHc7MRkDB8kaeT6_ZXGwovK53-EkxY1BAhN7aOfCdIZ19g7xwasgXOciJvpFgOL/exec',
 
   // ② 課題設定（教員が授業ごとに変更）
   ASSIGNMENT: {
